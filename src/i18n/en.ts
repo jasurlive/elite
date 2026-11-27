@@ -53,6 +53,7 @@ const en = {
     board: 'Distribution board',
     box: 'Junction box',
     socket: 'Socket',
+    socket2: 'Double socket',
     switch: 'Switch',
     light: 'Ceiling light',
   },

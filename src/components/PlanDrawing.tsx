@@ -1,7 +1,7 @@
 import type { Ref } from 'react'
 import { ROOMS, WALLS, type Opening, type Room, type Vec2, type Vec3, type WallDef } from '../lib/plan'
 import { FURNITURE } from '../lib/furniture'
-import { BOARD, BOXES, CABLES, DEVICES, PIPES, RISERS, SERVICE_COLOR } from '../lib/services'
+import { BOARD, BOXES, CABLES, DEVICES, NORMAL, PIPES, RISERS, SERVICE_COLOR } from '../lib/services'
 import type { Layer } from '../hooks/LOCAL/useHouse'
 import { useTranslation } from 'react-i18next'
 import { usePlace } from '../i18n'
@@ -175,23 +175,25 @@ function ElectricMarks() {
       {CABLES.map((c, i) => (
         <polyline key={i} points={line(c.points)} fill="none" stroke={SERVICE_COLOR[c.kind]} strokeWidth={c.kind === 'power' ? 22 : 16} strokeDasharray={c.kind === 'light' ? '70 40' : undefined} />
       ))}
-      <rect x={bx} y={bz - BOARD.size[2] / 2} width={140} height={BOARD.size[2]} fill={INK} />
+      <rect x={bx + BOARD.proud - BOARD.size[0]} y={bz - BOARD.size[2] / 2} width={BOARD.size[0]} height={BOARD.size[2]} fill={INK} />
       {BOXES.map(([x, , z], i) => (
         <circle key={i} cx={x} cy={z} r={55} fill={INK} />
       ))}
-      {DEVICES.map(({ kind, at: [x, , z] }, i) => (
-        <DeviceMark key={i} kind={kind} x={x} z={z} />
-      ))}
+      {DEVICES.map(({ kind, at: [x, , z], face, double, r }, i) => {
+        if (!double || !face) return <DeviceMark key={i} kind={kind} x={x} z={z} r={r} />
+        const [nx, nz] = NORMAL[face] // a double socket: two marks side by side along its wall
+        return [-1, 1].map((k) => <DeviceMark key={`${i}${k}`} kind={kind} x={x - nz * k * 85} z={z + nx * k * 85} />)
+      })}
     </g>
   )
 }
 
-function DeviceMark({ kind, x, z }: { kind: 'socket' | 'switch' | 'light'; x: number; z: number }) {
+function DeviceMark({ kind, x, z, r = 130 }: { kind: 'socket' | 'switch' | 'light'; x: number; z: number; r?: number }) {
   if (kind === 'light') {
-    const d = 110
+    const d = (r * 110) / 130
     return (
       <g stroke={INK} strokeWidth={14} fill="#fff">
-        <circle cx={x} cy={z} r={155} />
+        <circle cx={x} cy={z} r={(r * 155) / 130} />
         <path d={`M ${x - d} ${z - d} L ${x + d} ${z + d} M ${x - d} ${z + d} L ${x + d} ${z - d}`} />
       </g>
     )
@@ -213,7 +215,7 @@ function DeviceMark({ kind, x, z }: { kind: 'socket' | 'switch' | 'light'; x: nu
 }
 
 type Key = `services.${keyof Messages['services']}`
-const LEGEND: Record<'plumbing' | 'electric', [mark: 'line' | 'dash' | 'ring' | 'riser' | 'socket' | 'switch' | 'light' | 'board' | 'box', color: string, key: Key][]> = {
+const LEGEND: Record<'plumbing' | 'electric', [mark: 'line' | 'dash' | 'ring' | 'riser' | 'socket' | 'socket2' | 'switch' | 'light' | 'board' | 'box', color: string, key: Key][]> = {
   plumbing: [
     ['line', SERVICE_COLOR.cold, 'services.cold'],
     ['line', SERVICE_COLOR.hot, 'services.hot'],
@@ -227,6 +229,7 @@ const LEGEND: Record<'plumbing' | 'electric', [mark: 'line' | 'dash' | 'ring' | 
     ['board', INK, 'services.board'],
     ['box', INK, 'services.box'],
     ['socket', SERVICE_COLOR.power, 'services.socket'],
+    ['socket2', SERVICE_COLOR.power, 'services.socket2'],
     ['switch', INK, 'services.switch'],
     ['light', INK, 'services.light'],
   ],
@@ -256,6 +259,7 @@ function Legend({ layer }: { layer: 'plumbing' | 'electric' }) {
             {mark === 'board' && <rect x={cx - 70} y={cy - 110} width={140} height={220} fill={INK} />}
             {mark === 'box' && <circle cx={cx} cy={cy} r={55} fill={INK} />}
             {(mark === 'socket' || mark === 'switch' || mark === 'light') && <DeviceMark kind={mark} x={cx} z={cy} />}
+            {mark === 'socket2' && [-85, 85].map((k) => <DeviceMark key={k} kind="socket" x={cx + k} z={cy} />)}
             <text x={x + 430} y={cy} dy={60}>{t(key)}</text>
           </g>
         )

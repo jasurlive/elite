@@ -39,21 +39,21 @@ export const PIPES: Pipe[] = [
   drain(25, [3420, 30, 10150], [3200, 30, 10150], [3200, 30, 10020], [2600, 30, 10020]), // linear shower drain
   drain(25, [2700, 830, 8450], [2700, 550, 8450], [2480, 550, 8450], [2480, 60, 8450], [2480, 60, 10020], [2600, 60, 10020]), // basin
 
-  // ---------- kitchen: sink under window 1, washing machine between the windows ----------
-  cold([7060, 420, -1025], [9050, 420, -1025], [9050, 600, -1025]), // to the washer valve
-  cold([7620, 420, -1025], [7620, 600, -1025]), // sink
-  hot([7120, 340, -970], [7710, 340, -970], [7710, 600, -970]),
-  drain(25, [9050, 650, -900], [9050, 250, -900], [6980, 250, -900]), // washer standpipe → stack
-  drain(25, [7667, 800, -800], [7667, 250, -800], [7667, 250, -900]), // sink trap
+  // ---------- kitchen: sink, washing machine and hob in one run on the west wall ----------
+  cold([7060, 420, -1025], [6425, 420, -1025], [6425, 420, 700], [6425, 600, 700]), // sink
+  hot([7120, 340, -970], [6480, 340, -970], [6480, 340, 790], [6480, 600, 790]),
+  cold([6425, 420, 0], [6425, 600, 0]), // washer valve, off the sink line
+  drain(25, [6680, 800, 740], [6680, 200, 740], [6550, 200, 740], [6550, 200, -900], [6980, 200, -900]), // sink trap → stack
+  drain(25, [6550, 650, 100], [6550, 200, 100]), // washer standpipe, into the sink drain
 ]
 
 // ---------- electrical ----------
 // board by the entrance → feeders along the corridor ceiling → one junction box per room by its door;
 // from there cables run in the ceiling zone (300 mm below the ceiling) and drop straight down to each point
 
-export type Facing = 'n' | 's' | 'e' | 'w' // the way a wall device faces (into the room)
+export type Facing = 'n' | 's' | 'e' | 'w' | 'ne' // the way a wall device faces (into the room); ne = the diagonal storage wall
 export type DeviceKind = 'socket' | 'switch' | 'light'
-export type Device = { kind: DeviceKind; at: Vec3; face?: Facing }
+export type Device = { kind: DeviceKind; at: Vec3; face?: Facing; double?: boolean; r?: number } // r: light fitting radius
 export type CableKind = 'power' | 'light'
 export type Cable = { kind: CableKind; points: Vec3[] }
 
@@ -61,17 +61,25 @@ export const CABLE_Y = WALL_H - 150
 const CEIL = WALL_H - 10
 const OFF = 15 // cables + boxes sit just proud of the wall face
 
-const NORMAL: Record<Facing, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }
+export const NORMAL: Record<Facing, [number, number]> = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0], ne: [Math.SQRT1_2, -Math.SQRT1_2] }
 const onWall = (x: number, y: number, z: number, f: Facing): Vec3 => [x + NORMAL[f][0] * OFF, y, z + NORMAL[f][1] * OFF]
 
-const socket = (x: number, z: number, face: Facing, y = 300): Device => ({ kind: 'socket', at: [x, y, z], face })
-const toggle = (x: number, z: number, face: Facing, y = 900): Device => ({ kind: 'switch', at: [x, y, z], face })
-const light = (x: number, z: number): Device => ({ kind: 'light', at: [x, CEIL, z] })
+export const SOCKET_Y = 1300 // sockets at 1.30 m (exceptions: a/c units, hood, washer)
+export const SWITCH_Y = 1600 // switches at 1.60 m
+const socket = (x: number, z: number, face: Facing, y = SOCKET_Y): Device => ({ kind: 'socket', at: [x, y, z], face })
+const double = (x: number, z: number, face: Facing, y = SOCKET_Y): Device => ({ ...socket(x, z, face, y), double: true })
+const toggle = (x: number, z: number, face: Facing): Device => ({ kind: 'switch', at: [x, SWITCH_Y, z], face })
+const SMALL = 75
+const MID = 95
+const light = (x: number, z: number, r = SMALL): Device => ({ kind: 'light', at: [x, CEIL, z], r })
+// four small fittings on an even grid over a room (each one in the middle of its quarter)
+const four = (x0: number, z0: number, x1: number, z1: number, r = SMALL): Device[] =>
+  [0.25, 0.75].flatMap((fz) => [0.25, 0.75].map((fx) => light(x0 + (x1 - x0) * fx, z0 + (z1 - z0) * fz, r)))
 
 type Circuit = { room: string; box: Vec3; feed: Vec3[]; devices: Device[] }
 
-// distribution board on the corridor wall next to the entrance
-export const BOARD = { at: [4600, 1450, 9950] as Vec3, size: [120, 500, 400] as Vec3, face: 'e' as Facing }
+// distribution board flush in the corridor wall next to the entrance (120 deep, front 10 mm proud of the plaster)
+export const BOARD = { at: [4600, 1450, 9950] as Vec3, size: [120, 500, 400] as Vec3, face: 'e' as Facing, proud: 10 }
 const TOP: Vec3 = [4615, CABLE_Y, 9950] // where the feeders leave the board
 const TRUNK: Vec3 = [4615, CABLE_Y, 4650] // corridor trunk, then east / west along z 4650
 
@@ -81,11 +89,11 @@ const CIRCUITS: Circuit[] = [
     box: TOP,
     feed: [],
     devices: [
-      light(5425, 9000),
-      light(5425, 6500),
-      light(4700, 5300),
+      light(5425, 9000, MID),
+      light(5425, 6500, MID),
+      light(4700, 5300, MID),
       toggle(6060, 10200, 'n'), // by the entrance door, latch side
-      socket(6250, 7900, 'w'),
+      socket(6060, 10200, 'n'), // straight under the switch
     ],
   },
   {
@@ -95,26 +103,28 @@ const CIRCUITS: Circuit[] = [
     devices: [
       light(3450, 9100),
       toggle(4600, 7900, 'e'), // outside, in the corridor
-      socket(2450, 9050, 'e', 1100), // by the mirror cabinet, splash-proof
+      socket(3200, 8000, 's'), // north wall between vanity and towel rail, straight under the cable (splash-proof)
     ],
   },
   {
     room: 'Storage',
     box: onWall(4450, CABLE_Y, 7300, 'w'),
     feed: [TOP, [4615, CABLE_Y, 7300]],
-    devices: [light(3450, 7100), toggle(4600, 7150, 'e')],
+    devices: [
+      light(3450, 7100),
+      toggle(3850, 6228, 'ne'), // corridor side, right of the door
+      double(4450, 7145, 'w'), // inside, between the door and the wardrobe
+    ],
   },
   {
     room: "Kids' room",
     box: onWall(3100, CABLE_Y, 4650, 'w'),
     feed: [TOP, TRUNK],
     devices: [
-      light(1550, 3075),
+      ...four(0, 0, 3100, 6150),
       toggle(3100, 4650, 'w'),
-      socket(3100, 850, 'w', 900), // study desk, one per laptop
-      socket(3100, 2050, 'w', 900),
-      socket(0, 2250, 'e', 650), // by the bunk bed, between it and the bookshelf
-      socket(3100, 4300, 'w'),
+      double(3100, 850, 'w'), // study desk, one per child
+      double(3100, 2050, 'w'),
     ],
   },
   {
@@ -122,13 +132,10 @@ const CIRCUITS: Circuit[] = [
     box: onWall(4850, CABLE_Y, 4300, 'n'),
     feed: [TOP, TRUNK, [4850, CABLE_Y, 4650]],
     devices: [
-      light(4750, 2150),
+      ...four(3250, 0, 6250, 4300),
       toggle(4850, 4300, 'n'),
-      socket(3250, 800, 'e', 650), // both nightstands
-      socket(3250, 3600, 'e', 650),
-      socket(6250, 1000, 'w', 900), // coding desk: monitor, laptop
-      socket(6250, 1450, 'w', 900),
-      socket(3700, 4300, 'n'),
+      double(6250, 1225, 'w'), // coding desk: monitor, laptop
+      socket(6250, 320, 'w', 2500), // air conditioner: on the right-hand (desk) wall, just round the corner from the unit
     ],
   },
   {
@@ -136,13 +143,10 @@ const CIRCUITS: Circuit[] = [
     box: onWall(6400, CABLE_Y, 4650, 'e'),
     feed: [TOP, TRUNK],
     devices: [
-      light(8600, 3800),
+      ...four(6400, 1300, 10800, 6300, MID),
       toggle(6400, 4650, 'e'),
-      socket(6400, 3900, 'e', 1150), // behind the tv
-      socket(6400, 4500, 'e', 500), // media unit
-      socket(10800, 1500, 'w'), // both ends of the sofa
-      socket(10800, 6200, 'w'),
-      socket(8600, 6300, 'n'),
+      double(6400, 3900, 'e'), // behind the tv
+      double(6400, 4500, 'e'), // media unit
     ],
   },
   {
@@ -150,19 +154,20 @@ const CIRCUITS: Circuit[] = [
     box: onWall(6400, CABLE_Y, 1035, 'e'),
     feed: [TOP, TRUNK, [6415, CABLE_Y, 4650]],
     devices: [
-      light(8600, 50),
-      toggle(9750, 1150, 'n'), // beside the sliding door
-      socket(6400, 800, 'e'), // fridge
-      socket(6400, -580, 'e', 2250), // hood, inside the cabinet
-      socket(6400, 150, 'e', 1100), // worktop
-      socket(8600, -1050, 's', 1100),
-      socket(10450, -1050, 's', 1100),
-      socket(9050, -1050, 's', 500), // washing machine, in the base unit next to it
+      light(7870, 50),
+      light(9330, 50),
+      toggle(7450, 1150, 'n'), // left of the sliding door (as you come in), by the sink run
+      socket(10800, 800, 'w'), // fridge, behind it
+      double(10800, -320, 'w'), // oven + microwave, above them between the two
+      socket(6400, -330, 'e', 700), // washing machine: low, inside the base unit next to it
+      socket(6400, -330, 'e'), // gas hob ignition, just beside the hob
+      socket(6400, -735, 'e', 2300), // hood, inside the wall cabinet over the hob
+      socket(9060, -1050, 's', 2500), // air conditioner, right beside the indoor unit
     ],
   },
 ]
 
-// cable from a junction box to a device: along the ceiling zone, finishing along the device's own wall, then straight down
+// cable from a junction box (or the previous light) to a device: along the ceiling zone, finishing along the device's own wall, then straight down
 const route = (box: Vec3, d: Device): Vec3[] => {
   const end: Vec3 = d.face ? onWall(d.at[0], d.at[1], d.at[2], d.face) : d.at
   const [x, , z] = end
@@ -177,7 +182,23 @@ export const DEVICES: Device[] = CIRCUITS.flatMap((c) => c.devices)
 export const CABLES: Cable[] = [
   { kind: 'power', points: [[TOP[0], BOARD.at[1] + BOARD.size[1], TOP[2]], TOP] },
   ...CIRCUITS.filter((c) => c.feed.length).map((c): Cable => ({ kind: 'power', points: [...c.feed, c.box] })),
-  ...CIRCUITS.flatMap((c) => c.devices.map((d): Cable => ({ kind: d.kind === 'socket' ? 'power' : 'light', points: route(c.box, d) }))),
+  ...CIRCUITS.flatMap((c) => {
+    // lights are daisy-chained: box → nearest fitting → the next nearest …
+    const left = c.devices.filter((d) => d.kind === 'light')
+    let from = c.box
+    const chain: Cable[] = []
+    while (left.length) {
+      const dist = (d: Device) => Math.abs(d.at[0] - from[0]) + Math.abs(d.at[2] - from[2])
+      const next = left.reduce((a, d) => (dist(d) < dist(a) ? d : a))
+      left.splice(left.indexOf(next), 1)
+      chain.push({ kind: 'light', points: route(from, next) })
+      from = [next.at[0], CABLE_Y, next.at[2]]
+    }
+    const rest = c.devices
+      .filter((d) => d.kind !== 'light')
+      .map((d): Cable => ({ kind: d.kind === 'socket' ? 'power' : 'light', points: route(c.box, d) }))
+    return [...chain, ...rest]
+  }),
 ]
 
 export const SERVICE_COLOR = {

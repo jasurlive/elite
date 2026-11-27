@@ -1,4 +1,4 @@
-import { CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three'
+import { CanvasTexture, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three'
 import type { Brick, Floor } from '../../lib/plan'
 import { PALETTE, type Color } from '../../lib/furniture'
 import { SERVICE_COLOR } from '../../lib/services'
@@ -82,7 +82,7 @@ const grid = (cells: number, alpha: number) => (ctx: CanvasRenderingContext2D, s
 }
 
 export const FLOOR_MAT: Record<Floor, MeshStandardMaterial> = {
-  oak: texture('#dcc6a3', 1500, planks),
+  oak: texture('#e6d7bc', 1500, planks), // pale natural Nordic oak, less yellow than before
   tile: texture('#e6e1d8', 1200, grid(2, 0.14)),
   stone: texture('#cfc7ba', 800, grid(2, 0.16)),
 }
@@ -127,6 +127,32 @@ export const SERVICE_MAT = {
   plate: std('#fbfaf7', 0.6),
   fitting: new MeshStandardMaterial({ color: '#fff6dc', emissive: '#ffe9a8', emissiveIntensity: 0.6 }),
   board: std('#5b5650', 0.6, 0.2),
+}
+
+// height tag for a wall point ("1600 mm"), drawn once per text and shared
+const TAGS = new Map<string, MeshBasicMaterial>()
+export function tagMaterial(text: string): MeshBasicMaterial {
+  let mat = TAGS.get(text)
+  if (!mat) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 80
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#2b2824'
+    ctx.beginPath()
+    ctx.roundRect(0, 0, 256, 80, 16)
+    ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.font = '600 46px system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(text, 128, 43)
+    const map = new CanvasTexture(canvas)
+    map.colorSpace = SRGBColorSpace
+    mat = new MeshBasicMaterial({ map, transparent: true, toneMapped: false })
+    TAGS.set(text, mat)
+  }
+  return mat
 }
 
 // furniture seen through while a service layer is on

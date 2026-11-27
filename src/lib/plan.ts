@@ -43,7 +43,7 @@ const rect = (x0: number, z0: number, x1: number, z1: number): Vec2[] => [
 export const ROOMS: Room[] = [
   { name: "Kids' room", floor: 'oak', outline: rect(0, 0, 3100, 6150) },
   { name: 'Bedroom', floor: 'oak', outline: rect(3250, 0, 6250, 4300) },
-  { name: 'Kitchen', floor: 'tile', outline: rect(6400, -1050, 10800, 1150) },
+  { name: 'Kitchen', floor: 'oak', outline: rect(6400, -1050, 10800, 1150) },
   { name: 'Hall', floor: 'oak', outline: rect(6400, 1300, 10800, 6300) },
   { name: 'Bath', floor: 'tile', outline: rect(2450, 8000, 4450, 10200) },
   // old WC: storage + make-up room, top-right corner cut at 45° (door sits on the cut)

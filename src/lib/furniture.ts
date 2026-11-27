@@ -111,14 +111,6 @@ const bunk = (x0: number, z0: number, lower: Color, upper: Color, width = 1000, 
   return pieces
 }
 
-// nightstand with a small lamp
-const nightstand = (x0: number, z0: number): Piece[] => [
-  p(x0, z0, x0 + 450, z0 + 400, 120, 520, 'oakLight', 'box', 12),
-  ...legs(x0, z0, x0 + 450, z0 + 400, 120, 'oak', 25, 30),
-  round(x0 + 225, z0 + 200, 60, 520, 760, 'stone'),
-  round(x0 + 225, z0 + 200, 140, 760, 960, 'linenWhite'),
-]
-
 // sliding-door wardrobe: hollow carcass + panels on two tracks inside the footprint, so nothing swings into the room
 // open = index of a panel shown slid aside (over its neighbour), revealing a hanging rail, clothes, shelves and boxes
 const CLOTHES: Color[] = ['sage', 'linen', 'charcoal', 'sand', 'clay', 'oat', 'white']
@@ -161,10 +153,11 @@ const wardrobe = (x0: number, z0: number, x1: number, z1: number, front: Facing,
       b(ua, ub, mid - 10, mid + 10, h - 500, h - 480, 'chrome'), // hanging rail
       b(ua, ub, back, -T, 300, 318, 'linenWhite'), // shoe shelf
     )
+    const half = Math.min(220, (D - T) / 2 - 10) // clothes hang across the depth, kept inside a slim unit
     let k = 0
     for (let u = ua + 60; u < ub - 60; u += 75, k++) {
       const len = [900, 1100, 750, 1250, 1000][k % 5]
-      pieces.push(b(u, u + 35, mid - 220, mid + 220, h - 480 - len, h - 480, CLOTHES[k % CLOTHES.length], 'box', 14))
+      pieces.push(b(u, u + 35, mid - half, mid + half, h - 480 - len, h - 480, CLOTHES[k % CLOTHES.length], 'box', 14))
     }
     for (let u = ua + 40; u + 120 < ub; u += 160) pieces.push(b(u, u + 110, back + 60, back + 330, 318, 420, k++ % 2 ? 'charcoal' : 'clay', 'box', 30))
   }
@@ -214,44 +207,12 @@ const deskLamp = (x: number, z: number, h = 750): Piece[] => [
   round(x, z, 100, h + 420, h + 560, 'linenWhite'),
 ]
 
-// open shelves against a left-hand wall at x = wall, filled with books / boxes in muted colours
-const BOOKS: [width: number, height: number, color: Color][] = [
-  [180, 300, 'sage'], [140, 250, 'clay'], [230, 320, 'sand'], [90, 230, 'charcoal'], [160, 280, 'oat'], [120, 260, 'linen'],
-]
-const bookshelf = (wall: number, z0: number, z1: number, depth = 320, h = 1800): Piece[] => {
-  const shelves = [0, 450, 900, 1350]
-  const pieces = [
-    p(wall, z0, wall + depth, z0 + 25, 0, h, 'linenWhite'),
-    p(wall, z1 - 25, wall + depth, z1, 0, h, 'linenWhite'),
-    ...[...shelves, h - 25].map((y) => p(wall, z0, wall + depth, z1, y, y + 25, 'linenWhite')),
-  ]
-  shelves.forEach((y, row) => {
-    let z = z0 + 50
-    for (let i = 0; z < z0 + (z1 - z0) * 0.7; i++) {
-      const [w, bh, color] = BOOKS[(i + row * 2) % BOOKS.length]
-      pieces.push(p(wall + 40, z, wall + depth - 40, z + w, y + 25, y + 25 + bh, color, 'box', 4))
-      z += w + 10
-    }
-  })
-  return pieces
-}
-
 const plant = (x: number, z: number, scale = 1): Piece[] => [
   round(x, z, 170 * scale, 0, 380 * scale, 'clay'),
   round(x, z, 280 * scale, 300 * scale, 1150 * scale, 'sage', 'sphere'),
 ]
 
 // front-loading washing machine; (x, z) = middle of its front, f = the way it faces
-const washer = (x: number, z: number, f: Facing): Piece[] => {
-  const b = local(x, z, f)
-  return [
-    b(-295, 295, -590, 0, 20, 850, 'white', 'box', 20),
-    b(-280, 280, -10, 4, 740, 830, 'stone', 'box', 4), // control panel
-    b(-210, 190, -5, 20, 210, 610, 'chrome', 'sphere'), // door ring
-    b(-170, 150, 0, 32, 250, 570, 'charcoal', 'sphere'), // glass
-  ]
-}
-
 // handle-less wall cabinet from y0 up to the ceiling; push-to-open doors shown only by thin seams on the front
 const wallUnit = (x0: number, z0: number, x1: number, z1: number, front: Facing, y0: number, doors = 1): Piece[] => {
   const alongX = front === 'n' || front === 's'
@@ -263,6 +224,16 @@ const wallUnit = (x0: number, z0: number, x1: number, z1: number, front: Facing,
     pieces.push(alongX ? p(m - 2, face, m + 2, face + 2, y0 + 10, WALL_H - 10, 'oat') : p(face, m - 2, face + 2, m + 2, y0 + 10, WALL_H - 10, 'oat'))
   }
   return pieces
+}
+
+const washer = (x: number, z: number, f: Facing): Piece[] => {
+  const b = local(x, z, f)
+  return [
+    b(-295, 295, -590, 0, 20, 850, 'white', 'box', 20),
+    b(-280, 280, -10, 4, 740, 830, 'stone', 'box', 4), // control panel
+    b(-210, 190, -5, 20, 210, 610, 'chrome', 'sphere'), // door ring
+    b(-170, 150, 0, 32, 250, 570, 'charcoal', 'sphere'), // glass
+  ]
 }
 
 // heated towel rail ("snake"): chrome bars joined by U-bends in a zigzag, standing 45 mm off the wall;
@@ -300,10 +271,9 @@ const planter = (x0: number, x1: number, z0: number, z1: number): Piece[] => {
 }
 
 export const FURNITURE: Piece[] = [
-  // ---------- kids' room: bunk bed (saves floor), shared desk + bookshelf ----------
+  // ---------- kids' room: bunk bed (saves floor), shared desk ----------
   // bunk in the north-west corner, heads towards the window wall; frees the middle of the room to play
   ...bunk(0, 0, 'sage', 'clay'),
-  ...bookshelf(0, 2400, 4200),
   // shared study desk on the right wall: window light comes from the left, no glare on the screens
   p(2450, 250, 3100, 2650, 720, 750, 'oakLight', 'box', 8),
   ...legs(2450, 250, 3100, 2650, 720, 'oak', 30, 30),
@@ -312,15 +282,9 @@ export const FURNITURE: Piece[] = [
   ...laptop(2800, 850, 'e'),
   ...laptop(2800, 2050, 'e'),
   ...deskLamp(2950, 1450),
-  p(1000, 2600, 2400, 4600, 0, 8, 'rug', 'box', 4),
-  round(1300, 5150, 300, 0, 450, 'sand', 'sphere'),
-  ...wardrobe(0, 5550, 1800, 6150, 'n'), // floor to ceiling, sliding doors
 
   // ---------- bedroom + coding workspace ----------
   ...bed(3250, 1400, 3000, 2050),
-  ...nightstand(3250, 900),
-  ...nightstand(3250, 3100),
-  p(4100, 1500, 5300, 3300, 0, 8, 'rug', 'box', 4),
   // desk by the balcony door: daylight from the side, never behind or on the screen
   p(5600, 250, 6250, 1650, 720, 750, 'oak', 'box', 8),
   ...legs(5600, 250, 6250, 1650, 720, 'oak', 30, 30),
@@ -328,67 +292,63 @@ export const FURNITURE: Piece[] = [
   ...laptop(5850, 1300, 'e'),
   ...deskLamp(6150, 1520),
   ...officeChair(5200, 900, 'e'),
+  // split a/c indoor unit high on the balcony wall, between the balcony door and the desk corner
+  p(5320, 0, 6100, 210, 2300, 2580, 'white', 'box', 30),
+  p(5340, 205, 6080, 212, 2315, 2350, 'charcoal'), // air outlet louvre
 
-  // ---------- hall = family living room: one long sofa + tv, nothing else (minimal) ----------
-  // long straight sofa along the whole east wall (z 1400–6300): seats the family + guests, pull-out bed for overnight guests
-  p(7900, 2600, 9900, 5100, 0, 8, 'rug', 'box', 4),
-  p(9850, 1400, 10780, 6300, 90, 400, 'oat', 'box', 30),
-  ...legs(9850, 1400, 10780, 6300, 90, 'oak', 35, 60),
-  p(10560, 1400, 10780, 6300, 400, 820, 'oat', 'box', 50), // back along the wall
-  p(9850, 1400, 10560, 1560, 400, 620, 'oat', 'box', 40), // arms
-  p(9850, 6140, 10560, 6300, 400, 620, 'oat', 'box', 40),
-  ...[0, 1, 2, 3].map((i) => p(9880, 1580 + i * 1140, 10560, 1580 + (i + 1) * 1140 - 20, 400, 520, 'linen', 'box', 50)),
-  p(10380, 1750, 10540, 2250, 520, 900, 'sand', 'box', 60),
-  p(10380, 5450, 10540, 5950, 520, 900, 'sage', 'box', 60),
-  // low oak coffee table in front of the middle of the sofa
-  p(8750, 3150, 9350, 4550, 360, 400, 'oak', 'box', 12),
-  ...legs(8750, 3150, 9350, 4550, 360, 'oak', 35, 50),
+  // ---------- hall = family living room: tv only for now (minimal) ----------
   // wall-hung media unit (nothing on the floor to clean around) + tv, side-on to the daylight from the sliding door
   p(6400, 3050, 6820, 4750, 300, 700, 'oakLight', 'box', 10),
   p(6400, 3175, 6440, 4625, 950, 1770, 'charcoal', 'box', 6),
   ...plant(6700, 1750),
 
-  // ---------- kitchen: L along the west + north walls, from the sliding door round to the east wall ----------
-  // tall fridge-freezer bottom-left, doors facing east (clear of the sliding door, which starts at x 7600)
-  p(6400, 450, 7050, 1150, 0, 2050, 'white', 'box', 12),
-  p(7050, 460, 7054, 1140, 880, 895, 'oat'), // fridge / freezer split
-  p(7054, 480, 7076, 510, 1000, 1800, 'chrome'),
-  p(7054, 480, 7076, 510, 250, 820, 'chrome'),
-  // base units: west run (fridge → corner) + north run (corner → east wall), washer built in between the windows
-  p(6400, -450, 7000, 450, 100, 870, 'linenWhite', 'box', 6),
-  p(6400, -1050, 8300, -450, 100, 870, 'linenWhite', 'box', 6),
-  p(8900, -1050, 10800, -450, 100, 870, 'linenWhite', 'box', 6),
-  p(6420, -470, 6980, 430, 0, 100, 'stone'),
-  p(6420, -1030, 10780, -470, 0, 100, 'stone'),
-  ...washer(8600, -450, 's'),
-  // worktops
-  p(6400, -430, 7020, 450, 870, 910, 'oak', 'box', 6),
-  p(6400, -1050, 10800, -430, 870, 910, 'oak', 'box', 6),
-  // gas hob in the corner
-  p(6440, -880, 6960, -280, 910, 918, 'charcoal', 'box', 10),
-  ...[[6570, -730], [6570, -430], [6830, -730], [6830, -430]].map(([x, z]) => round(x, z, 65, 918, 935, 'stone')),
-  ...[-820, -700, -460, -340].map((z) => round(6925, z, 16, 918, 940, 'chrome')),
-  // sink under the first window
-  p(7367, -980, 7967, -620, 895, 912, 'stone', 'box', 30),
-  round(7667, -990, 18, 912, 1250, 'chrome'),
-  // handle-less wall cabinets, flush to the ceiling (no top for dust) and to the window reveals;
+  // ---------- kitchen: one straight run on the west wall (sink → washer → hob in the corner),
+  // full-height wall cabinets above it; the window wall is kept clear ----------
+  // tall fridge-freezer on the east wall by the hall wall, doors facing west (clear of the sliding door, which ends at x 9600)
+  p(10150, 450, 10800, 1150, 0, 2050, 'white', 'box', 12),
+  p(10146, 460, 10150, 1140, 880, 895, 'oat'), // fridge / freezer split
+  p(10124, 480, 10146, 510, 1000, 1800, 'chrome'),
+  p(10124, 480, 10146, 510, 250, 820, 'chrome'),
+  // base unit beside the fridge, same height + oak worktop as the west run; oven and microwave stand on it
+  p(10200, -1050, 10800, 450, 100, 870, 'linenWhite', 'box', 6),
+  p(10220, -1030, 10780, 430, 0, 100, 'stone'),
+  p(10180, -1050, 10800, 450, 870, 910, 'oak', 'box', 6),
+  // countertop oven (towards the window corner): body, glass door, handle
+  p(10300, -960, 10780, -380, 910, 1270, 'white', 'box', 12),
+  p(10292, -930, 10300, -410, 950, 1190, 'charcoal', 'box', 4),
+  p(10280, -900, 10292, -440, 1205, 1220, 'chrome', 'box', 4),
+  // microwave (towards the fridge): glass door + control strip
+  p(10380, -260, 10780, 300, 910, 1210, 'white', 'box', 12),
+  p(10372, -240, 10380, 150, 940, 1180, 'charcoal', 'box', 4),
+  p(10372, 170, 10380, 280, 940, 1180, 'stone', 'box', 4),
+  // split a/c indoor unit centred between the two windows, above their heads, blowing towards the hall
+  p(8210, -1050, 8990, -840, 2300, 2580, 'white', 'box', 30),
+  p(8230, -845, 8970, -838, 2315, 2350, 'charcoal'), // air outlet louvre
+  // base units either side of the built-in washing machine, one worktop over the whole run
+  p(6400, -1050, 7000, -200, 100, 870, 'linenWhite', 'box', 6),
+  p(6400, 400, 7000, 1150, 100, 870, 'linenWhite', 'box', 6),
+  p(6420, -1030, 6980, 1130, 0, 100, 'stone'),
+  ...washer(7000, 100, 'e'),
+  p(6400, -1050, 7020, 1150, 870, 910, 'oak', 'box', 6),
+  // sink by the hall wall, tap on the wall side
+  p(6470, 450, 6890, 1030, 895, 912, 'stone', 'box', 30),
+  round(6440, 740, 18, 912, 1250, 'chrome'),
+  // gas hob in the north-west corner, knobs along its front edge
+  p(6440, -1000, 6950, -460, 910, 918, 'charcoal', 'box', 10),
+  ...[[6570, -870], [6570, -600], [6830, -870], [6830, -600]].map(([x, z]) => round(x, z, 65, 918, 935, 'stone')),
+  ...[-960, -840, -620, -500].map((z) => round(6975, z, 16, 918, 940, 'chrome')),
+  // handle-less wall cabinets over the whole run, flush to the ceiling (no top for dust);
   // the extractor is built into the cabinet over the hob, only its slim underside shows
-  ...wallUnit(6400, -1050, 6750, 450, 'e', 1600, 4),
-  ...wallUnit(6750, -1050, 7067, -700, 's', 1600),
-  ...wallUnit(6400, 450, 7050, 1150, 'e', 2050), // over the fridge
-  p(6420, -860, 6730, -300, 1590, 1600, 'stone'),
-  round(10600, -850, 70, 910, 1030, 'clay'), // herbs on the worktop
-  round(10600, -850, 110, 1000, 1200, 'sage', 'sphere'),
+  ...wallUnit(6400, -1050, 6750, 1150, 'e', 1600, 4),
+  p(6420, -1000, 6730, -460, 1590, 1600, 'stone'),
 
   // ---------- corridor ----------
-  p(5000, 7000, 5850, 9700, 0, 8, 'rug', 'box', 4),
-  p(5900, 8200, 6250, 9700, 120, 520, 'oakLight', 'box', 10),
-  ...legs(5900, 8200, 6250, 9700, 120, 'oak', 30, 30),
   p(6230, 8400, 6250, 9500, 1100, 1900, 'mirror'),
 
   // ---------- storage (old wc): L of floor-to-ceiling sliding-door cupboards, west + south walls; door on the cut stays clear ----------
-  ...wardrobe(2450, 6350, 3050, 7850, 'e'),
-  ...wardrobe(3050, 7250, 4450, 7850, 'n', WALL_H - 5, 2, 1), // shown with one door slid open
+  // slim (450 deep) so there's room to stand inside, change and use the mirror on the door
+  ...wardrobe(2450, 6350, 2900, 7850, 'e'),
+  ...wardrobe(2900, 7400, 4450, 7850, 'n', WALL_H - 5, 2, 1), // shown with one door slid open
 
   // ---------- bath: vanity + mirror facing the door (west wall, tight to the north corner);
   // wc + shower side by side on the south wall, both facing north ----------
@@ -409,10 +369,8 @@ export const FURNITURE: Piece[] = [
   round(2500, 8580, 14, 1060, 1120, 'chrome'),
   // heated towel rail on the north wall, on your right as you come in through the door
   ...towelRail(3950, 8000, 's', 900, 1700),
-  // mirror cabinet above: shelves behind two mirrored doors
-  p(2450, 8000, 2600, 8900, 1150, 1900, 'linenWhite', 'box', 6),
-  p(2600, 8000, 2606, 8448, 1150, 1900, 'mirror'),
-  p(2600, 8452, 2606, 8900, 1150, 1900, 'mirror'),
+  // plain mirror straight on the wall above it, no cabinet behind
+  p(2450, 8050, 2458, 8850, 1150, 1900, 'mirror'),
 
   // ---------- balcony: planting only, kept low and out of the way of the glass door ----------
   ...planter(4000, 6150, -1220, -1010),

@@ -54,6 +54,7 @@ const uz: Messages = {
     board: 'Elektr shchiti',
     box: 'Taqsimlash qutisi',
     socket: 'Rozetka',
+    socket2: "Qo'sh rozetka",
     switch: 'Viklyuchatel',
     light: 'Shift chirogʻi',
   },

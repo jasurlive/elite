@@ -1,8 +1,8 @@
 import { Quaternion, Vector3, type MeshStandardMaterial } from 'three'
 import type { Vec3 } from '../../lib/plan'
-import { BOARD, BOXES, CABLES, DEVICES, PIPES, type Device } from '../../lib/services'
+import { BOARD, BOXES, CABLES, DEVICES, NORMAL, PIPES, type Device } from '../../lib/services'
 import type { Layer } from '../../hooks/LOCAL/useHouse'
-import { SERVICE_MAT } from './materials'
+import { SERVICE_MAT, tagMaterial } from './materials'
 
 const UP = new Vector3(0, 1, 0)
 
@@ -31,31 +31,39 @@ function Tube({ points, r, material }: { points: Vec3[]; r: number; material: Me
   )
 }
 
-// socket / switch plate on a wall, or a flat round fitting on the ceiling
-function Point({ kind, at, face }: Device) {
+// socket / switch plate on a wall with its height tag above, or a flat round fitting on the ceiling;
+// a double socket is one two-gang frame
+function Point({ kind, at, face = 's', double, r = 130 }: Device) {
   if (kind === 'light') {
     return (
       <mesh position={at} material={SERVICE_MAT.fitting}>
-        <cylinderGeometry args={[130, 130, 20, 40]} />
+        <cylinderGeometry args={[r, r, 20, 40]} />
       </mesh>
     )
   }
-  const turn = face === 'e' || face === 'w' ? Math.PI / 2 : 0
-  const out = face === 'e' || face === 's' ? 1 : -1 // which way the plate's front faces along its normal
+  const [nx, nz] = NORMAL[face]
+  const gangs = double ? [-36, 36] : [0]
+  // the group's +z is the plate's front (into the room)
   return (
-    <group position={at} rotation-y={turn}>
+    <group position={at} rotation-y={Math.atan2(nx, nz)}>
       <mesh material={SERVICE_MAT.plate}>
-        <boxGeometry args={[86, 86, 24]} />
+        <boxGeometry args={[double ? 158 : 86, 86, 24]} />
       </mesh>
       {kind === 'socket' ? (
-        <mesh position-z={out * 13} rotation-x={Math.PI / 2} material={SERVICE_MAT.power}>
-          <cylinderGeometry args={[26, 26, 4, 24]} />
-        </mesh>
+        gangs.map((x) => (
+          <mesh key={x} position={[x, 0, 13]} rotation-x={Math.PI / 2} material={SERVICE_MAT.power}>
+            <cylinderGeometry args={[26, 26, 4, 24]} />
+          </mesh>
+        ))
       ) : (
-        <mesh position-z={out * 13} material={SERVICE_MAT.light}>
+        <mesh position-z={13} material={SERVICE_MAT.light}>
           <boxGeometry args={[40, 56, 6]} />
         </mesh>
       )}
+      {/* height above the finished floor, for the electricians */}
+      <mesh position={[0, 100, 13]} material={tagMaterial(`${at[1]} mm`)}>
+        <planeGeometry args={[192, 60]} />
+      </mesh>
     </group>
   )
 }
@@ -79,7 +87,8 @@ export default function Services({ layer }: { layer: Layer }) {
   const [d, h, w] = BOARD.size
   return (
     <>
-      <mesh position={[bx + d / 2, by + h / 2, bz]} material={SERVICE_MAT.board}>
+      {/* flush board: sits in the wall, only its front stands proud */}
+      <mesh position={[bx + BOARD.proud - d / 2, by + h / 2, bz]} material={SERVICE_MAT.board}>
         <boxGeometry args={[d, h, w]} />
       </mesh>
       {CABLES.map((c, i) => (
